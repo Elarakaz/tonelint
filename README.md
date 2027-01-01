@@ -1,5 +1,7 @@
 # tonelint
 
+[![CI](https://github.com/Elarakaz/tonelint/actions/workflows/ci.yml/badge.svg)](https://github.com/Elarakaz/tonelint/actions/workflows/ci.yml)
+
 Check that a Mandarin recording carries the tones its pinyin calls for.
 
 Speech recognition is a poor test for Mandarin tones. Ask a text-to-speech voice

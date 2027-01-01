@@ -26,51 +26,76 @@ def _decimate(samples: np.ndarray, rate: int) -> tuple[np.ndarray, float]:
     return samples[:usable].reshape(-1, step).mean(axis=1), rate / step
 
 
+WINDOW = 0.02  # seconds; longer windows lose the pitch in a fast tone 4
+CANDIDATES = 6
+UNVOICED_COST = 0.5  # a frame is voiced when its best candidate is cheaper than this
+SWITCH_COST = 0.15  # starting or ending voicing
+JUMP_COST = 0.04  # per semitone of movement between neighbouring frames
+SHORT_LAG_BONUS = 0.04  # per octave; breaks ties between a pitch and its subharmonics
+
+
 def track(
-    samples: np.ndarray,
-    rate: int,
-    fmin: float = 70.0,
-    fmax: float = 500.0,
-    threshold: float = 0.35,
+    samples: np.ndarray, rate: int, fmin: float = 60.0, fmax: float = 650.0
 ) -> tuple[np.ndarray, np.ndarray]:
     """Return (f0, rms), one value per 10 ms. Unvoiced frames have f0 = NaN.
 
-    YIN: de Cheveigné & Kawahara (2002), "YIN, a fundamental frequency
-    estimator for speech and music".
+    Candidates come from the normalised difference function of YIN (de Cheveigné
+    & Kawahara, 2002). Instead of deciding frame by frame, the cheapest continuous
+    path through the candidates is chosen, which avoids most octave jumps.
     """
     signal, fs = _decimate(np.asarray(samples, dtype=float), rate)
-    window, hop = int(0.03 * fs), int(HOP * fs)
+    window, hop = int(WINDOW * fs), int(HOP * fs)
     low, high = int(fs / fmax), int(fs / fmin)
-    starts = range(0, max(0, len(signal) - window - high), hop)
-    f0 = np.full(len(starts), np.nan)
-    rms = np.zeros(len(starts))
-    for k, start in enumerate(starts):
-        frame = signal[start : start + window + high]
-        head = frame[:window]
-        rms[k] = np.sqrt(np.mean(head**2))
-        lagged = np.lib.stride_tricks.sliding_window_view(frame, window)[: high + 1]
-        diff = ((lagged - head) ** 2).sum(axis=1)
-        running = np.cumsum(diff[1:])
-        norm = np.ones(high + 1)
-        norm[1:] = np.divide(
-            diff[1:] * np.arange(1, high + 1),
-            running,
-            out=np.ones(high),
-            where=running > 0,
-        )
-        below = np.flatnonzero(norm[low:high] < threshold)
-        if not len(below):
-            continue
-        lag = low + int(below[0])
-        while lag + 1 < high and norm[lag + 1] < norm[lag]:
-            lag += 1
-        left, mid, right = norm[lag - 1], norm[lag], norm[lag + 1]
-        curve = left - 2 * mid + right
-        shift = 0.5 * (left - right) / curve if curve > 0 else 0.0
-        f0[k] = fs / (lag + float(np.clip(shift, -1, 1)))
-    peak = rms.max(initial=0.0)
-    f0[rms < 0.03 * peak] = np.nan
-    return _median_filter(f0), rms
+    count = len(range(0, max(0, len(signal) - window - high), hop))
+    if not count:
+        return np.full(0, np.nan), np.zeros(0)
+    frames = np.lib.stride_tricks.sliding_window_view(signal, window + high + 1)[::hop][:count]
+    energy = np.cumsum(np.pad(frames**2, ((0, 0), (1, 0))), axis=1)
+    energy = energy[:, window:] - energy[:, :-window]  # of the window at each lag
+    size = 1 << int(np.ceil(np.log2(2 * window + high)))
+    spectrum = np.fft.rfft(frames, size) * np.conj(np.fft.rfft(frames[:, :window], size))
+    product = np.fft.irfft(spectrum, size)[:, : high + 2]
+    diff = np.maximum(energy[:, :1] + energy[:, : high + 2] - 2 * product, 0)[:, : high + 2]
+    rms = np.sqrt(np.maximum(energy[:, 0], 0) / window)
+
+    lags = np.arange(1, high + 2)
+    running = np.cumsum(diff[:, 1:], axis=1)
+    norm = np.ones_like(diff)
+    np.divide(diff[:, 1:] * lags, running, out=norm[:, 1:], where=running > 1e-12)
+
+    left, mid, right = norm[:, low - 1 : high], norm[:, low : high + 1], norm[:, low + 1 : high + 2]
+    is_dip = (mid <= left) & (mid < right)
+    bend = left - 2 * mid + right
+    shift = 0.5 * np.divide(left - right, bend, out=np.zeros_like(bend), where=bend > 1e-12)
+    hertz = fs / (np.arange(low, high + 1) + np.clip(shift, -1, 1))
+    cost = np.where(is_dip, mid - SHORT_LAG_BONUS * np.log2(hertz / fmin), np.inf)
+    cost[rms < 0.02 * rms.max()] = np.inf
+    best = np.argsort(cost, axis=1)[:, :CANDIDATES]
+    cost = np.take_along_axis(cost, best, axis=1)
+    hertz = np.take_along_axis(hertz, best, axis=1)
+    return _median_filter(_cheapest_path(cost, hertz)), rms
+
+
+def _cheapest_path(cost: np.ndarray, hertz: np.ndarray) -> np.ndarray:
+    count, unvoiced = len(cost), cost.shape[1]
+    local = np.column_stack([cost, np.full(count, UNVOICED_COST)])
+    semitones = 12 * np.log2(hertz)
+    total, back = local[0], np.zeros(local.shape, dtype=int)
+    for k in range(1, count):
+        move = np.full((unvoiced + 1, unvoiced + 1), SWITCH_COST)
+        move[:-1, :-1] = JUMP_COST * np.abs(semitones[k - 1][:, None] - semitones[k])
+        move[-1, -1] = 0.0
+        reach = total[:, None] + move
+        back[k] = np.argmin(reach, axis=0)
+        total = reach[back[k], np.arange(unvoiced + 1)] + local[k]
+    path = np.empty(count, dtype=int)
+    path[-1] = int(np.argmin(total))
+    for k in range(count - 1, 0, -1):
+        path[k - 1] = back[k][path[k]]
+    f0 = np.full(count, np.nan)
+    voiced = np.flatnonzero(path < unvoiced)
+    f0[voiced] = hertz[voiced, path[voiced]]
+    return f0
 
 
 def _median_filter(f0: np.ndarray, radius: int = 2) -> np.ndarray:

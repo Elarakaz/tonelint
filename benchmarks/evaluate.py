@@ -19,7 +19,9 @@ from pathlib import Path
 
 import numpy as np
 
-from tonelint import check, read_wav
+from tonelint import read_wav
+from tonelint.judge import check_pitch
+from tonelint.pitch import track
 
 TONES = (1, 2, 3, 4)
 AUDIO = {".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a"}
@@ -36,8 +38,8 @@ def load(path: Path) -> tuple[np.ndarray, int]:
 
 
 def verdicts(path: Path) -> list[bool | None]:
-    samples, rate = load(path)
-    return [check(samples, rate, [tone]).ok for tone in TONES]
+    f0, rms = track(*load(path))
+    return [check_pitch(f0, rms, [tone]).ok for tone in TONES]
 
 
 def label(path: Path) -> int | None:

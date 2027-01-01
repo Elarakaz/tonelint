@@ -121,3 +121,23 @@ def test_batch_reports_every_file(tmp_path, capsys):
 def test_incomplete_arguments_are_rejected(argv):
     with pytest.raises(SystemExit):
         main(argv)
+
+
+def test_creaky_break_inside_tone_3_is_not_a_second_syllable():
+    start = syllable(3, contour=[0, -4, -7])
+    end = syllable(3, contour=[2, 3.5, 5])
+    noise = np.random.default_rng(0).normal(size=int(0.2 * RATE))
+    silence = np.zeros(int(0.1 * RATE))
+    creaky = np.concatenate([silence, start, 0.01 * noise, end, silence])
+    assert check(creaky, RATE, [3]).ok is True
+    assert check(creaky, RATE, [1]).ok is False
+    paused = np.concatenate([silence, start, 0 * noise, end, silence])
+    assert check(paused, RATE, [3]).ok is None
+
+
+def test_fast_fall_of_a_high_voice_is_followed():
+    # 22 semitones in 150 ms
+    clip = recording([4], base=450.0, seconds=0.3, contour=[0, 0, -22])
+    result = check(clip, RATE, [4])
+    assert result.ok is True
+    assert result.syllables[0].shape.fall > 12

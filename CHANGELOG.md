@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 - 2027-01-01
+## 0.2.0 - 2027-01-02
 
 - New pitch tracker: follows high voices up to 650 Hz and fast falls, and makes
   far fewer octave errors.

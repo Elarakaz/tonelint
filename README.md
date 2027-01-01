@@ -16,7 +16,7 @@ machine.
 ## Install
 
 ```sh
-pip install git+https://github.com/Elarakaz/tonelint
+pip install tonelint
 ```
 
 ## Use

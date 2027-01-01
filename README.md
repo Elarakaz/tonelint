@@ -14,9 +14,7 @@ machine.
 ## Install
 
 ```sh
-git clone https://github.com/Elarakaz/tonelint
-cd tonelint
-pip install .
+pip install git+https://github.com/Elarakaz/tonelint
 ```
 
 ## Use
@@ -78,12 +76,24 @@ result.syllables  # verdict and contour for each syllable
 ## How it works
 
 1. Pinyin is aligned with the characters to get one expected tone per syllable.
-2. Pitch is tracked every 10 ms with the
-   [YIN](https://doi.org/10.1121/1.1458024) algorithm.
+2. Pitch is tracked every 10 ms. Candidates come from the
+   [YIN](https://doi.org/10.1121/1.1458024) difference function, and the smoothest
+   path through them is kept, which avoids most octave errors.
 3. The recording is split on pauses. If the number of sounds does not match the
    number of tones, the answer is "not judged" rather than a guess.
-4. Each contour, in semitones relative to its onset, is compared with simple
-   rules: tone 1 is level, 2 rises, 3 dips and recovers, 4 falls.
+4. Each contour, in semitones, is compared with simple rules: tone 1 is level, 2
+   rises, 3 dips and recovers, 4 falls. A creaky break in the middle of a tone 3
+   is recognised.
+
+## Accuracy
+
+On 952 single-syllable recordings by a speaker who was not used to develop the
+rules, 97.7% of correct tone labels were accepted and 3.9% of wrong ones slipped
+through. On three other voices the figures were 91–94% and 4–10%.
+
+The most common miss is a tone 2 that dips first, which may also pass as tone 3.
+See [`benchmarks/`](https://github.com/Elarakaz/tonelint/tree/main/benchmarks)
+for the data, the method, the caveats and a script to test your own recordings.
 
 ## Limits
 
@@ -92,15 +102,6 @@ result.syllables  # verdict and contour for each syllable
 - Neutral tones are not judged. A low tone 3 with no final rise, normal in
   connected speech, will fail.
 - Input must be 16-bit PCM WAV.
-
-**Accuracy is not yet established.** The automated tests use synthetic contours.
-During development the rules were also run on 79 unique synthetic-speech
-syllables, and all 79 were accepted only as their labelled tone. Treat that as a
-sanity check: the clips had already been filtered by a related pitch check, one
-rule was adjusted using them, and only 2 were tone 3. An evaluation on
-independently labelled native speech is the most useful thing missing from this
-project. To run one on your own labelled recordings, use
-[`benchmarks/evaluate.py`](benchmarks/evaluate.py).
 
 ## Contribute
 

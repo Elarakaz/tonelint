@@ -1,0 +1,15 @@
+# Changelog
+
+## 0.2.0 - 2027-01-01
+
+- New pitch tracker: follows high voices up to 650 Hz and fast falls, and makes
+  far fewer octave errors.
+- New contour rules, including creaky third tones. See `benchmarks/` for measured
+  accuracy.
+- `--batch` checks every recording listed in a CSV file.
+- `benchmarks/evaluate.py` measures accuracy on labelled recordings.
+- Changed: the fields of `Shape` and the `track` parameters.
+
+## 0.1.0 - 2027-01-01
+
+- First version.

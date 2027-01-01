@@ -11,6 +11,7 @@ and wrong labels that are accepted. Formats other than WAV need ffmpeg.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import re
 import subprocess
 from collections import Counter
@@ -47,10 +48,17 @@ def label(path: Path) -> int | None:
     return int(match[1]) if match and path.suffix.lower() in AUDIO else None
 
 
+def half(path: Path) -> str:
+    """Fixed split by syllable, so that all tones of a syllable stay together."""
+    syllable = path.stem[:-1].removeprefix("cmn-")
+    return "dev" if hashlib.sha256(syllable.encode()).digest()[0] % 2 else "test"
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("folder", type=Path)
     parser.add_argument("--exclude", help="skip file names matching this regex")
+    parser.add_argument("--half", choices=["dev", "test"], help="use only this half")
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--show-errors", action="store_true", help="list rejected files")
     args = parser.parse_args()
@@ -59,6 +67,8 @@ def main() -> None:
     clips = [(p, t) for p, t in clips if t]
     if args.exclude:
         clips = [(p, t) for p, t in clips if not re.search(args.exclude, p.name)]
+    if args.half:
+        clips = [(p, t) for p, t in clips if half(p) == args.half]
     if not clips:
         parser.error("no labelled recordings found")
 

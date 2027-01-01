@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tonelint"
-version = "0.1.0"
+version = "0.2.0"
 description = "Check that Mandarin recordings and TTS output carry the tones their pinyin calls for"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,6 +26,7 @@ test = ["pytest>=8"]
 
 [project.urls]
 Repository = "https://github.com/Elarakaz/tonelint"
+Changelog = "https://github.com/Elarakaz/tonelint/blob/main/CHANGELOG.md"
 Issues = "https://github.com/Elarakaz/tonelint/issues"
 
 [project.scripts]

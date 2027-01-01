@@ -38,6 +38,23 @@ FAIL: tone mismatch
 Numbered pinyin (`ma1 ma2`) works too. `--json` prints the measured contours and
 `--sandhi` applies tone sandhi before checking.
 
+To check a whole set of recordings, list them in a UTF-8 CSV file. Paths are
+relative to the CSV.
+
+```csv
+file,hanzi,pinyin
+ma.wav,"妈，麻",mā má
+hao.wav,好,hǎo
+```
+
+```sh
+tonelint --batch clips.csv
+```
+
+The exit code makes this easy to use as a check in a build script. In batch mode
+it is 3 if any file could not be read, otherwise 1 if any tone is wrong,
+otherwise 2 if any file could not be judged.
+
 | Exit code | Meaning |
 |---|---|
 | 0 | Every judged tone fits |
@@ -82,7 +99,8 @@ syllables, and all 79 were accepted only as their labelled tone. Treat that as a
 sanity check: the clips had already been filtered by a related pitch check, one
 rule was adjusted using them, and only 2 were tone 3. An evaluation on
 independently labelled native speech is the most useful thing missing from this
-project.
+project. To run one on your own labelled recordings, use
+[`benchmarks/evaluate.py`](benchmarks/evaluate.py).
 
 ## Contribute
 

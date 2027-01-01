@@ -94,3 +94,30 @@ def test_cli_exit_codes(tmp_path, capsys):
     assert main([str(clip), "--hanzi", "妈", "--pinyin", "mā"]) == 2
     assert main([str(clip), "--hanzi", "妈", "--pinyin", "mā má"]) == 3
     assert main([str(tmp_path / "missing.wav"), "--hanzi", "妈", "--pinyin", "mā"]) == 3
+
+
+def test_batch_reports_every_file(tmp_path, capsys):
+    write_wav(tmp_path / "good.wav", 0.9 * recording([1]))
+    write_wav(tmp_path / "bad.wav", 0.9 * recording([1, 4]))
+    manifest = tmp_path / "clips.csv"
+    header = "file,hanzi,pinyin\n"
+    good, bad = "good.wav,妈,mā\n", "bad.wav,妈麻,mā má\n"
+
+    manifest.write_text(header + good, encoding="utf-8-sig")  # as saved by Excel
+    assert main(["--batch", str(manifest)]) == 0
+    manifest.write_text(header + good + bad, encoding="utf-8")
+    assert main(["--batch", str(manifest)]) == 1
+    assert "bad.wav: tone mismatch, syllable 2" in capsys.readouterr().out
+    manifest.write_text(header + "missing.wav,妈,mā\n" + bad + good, encoding="utf-8")
+    assert main(["--batch", str(manifest), "--json"]) == 3
+    report = json.loads(capsys.readouterr().out)
+    assert "error" in report[0]
+    assert [entry["ok"] for entry in report[1:]] == [False, True]
+    manifest.write_text("name,text\n", encoding="utf-8")
+    assert main(["--batch", str(manifest)]) == 3
+
+
+@pytest.mark.parametrize("argv", [[], ["clip.wav"], ["clip.wav", "--batch", "clips.csv"]])
+def test_incomplete_arguments_are_rejected(argv):
+    with pytest.raises(SystemExit):
+        main(argv)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .judge import Result, check
 from .pinyin import spoken_tones, written_tones
-from .pitch import read_wav
+from .pitch import read_audio
 
 EXIT = {True: 0, False: 1, None: 2}
 LABEL = {True: "PASS", False: "FAIL", None: "NOT JUDGED"}
@@ -20,7 +20,7 @@ BAD_INPUT = 3
 
 def _check_file(path: Path, hanzi: str, pinyin: str, sandhi: bool) -> Result:
     expected = (spoken_tones if sandhi else written_tones)(hanzi, pinyin)
-    samples, rate = read_wav(path)
+    samples, rate = read_audio(path)
     return check(samples, rate, expected)
 
 
@@ -69,10 +69,12 @@ def _run_batch(manifest: Path, sandhi: bool, as_json: bool) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="tonelint",
-        description="Check Mandarin tones in WAV files of pause-separated syllables.",
+        description="Check Mandarin tones in recordings of pause-separated syllables.",
         epilog="Exit codes: 0 tones fit, 1 tone mismatch, 2 could not judge, 3 bad input.",
     )
-    parser.add_argument("wav", nargs="?", type=Path, help="16-bit PCM WAV file")
+    parser.add_argument(
+        "audio", nargs="?", type=Path, help="WAV file, or any other format if ffmpeg is installed"
+    )
     parser.add_argument("--hanzi", help="Chinese characters spoken")
     parser.add_argument("--pinyin", help="pinyin: 'mā má' or 'ma1 ma2'")
     parser.add_argument(
@@ -86,11 +88,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--json", action="store_true", help="print full results as JSON")
     args = parser.parse_args(argv)
-    single = (args.wav, args.hanzi, args.pinyin)
+    single = (args.audio, args.hanzi, args.pinyin)
     if args.batch and any(value is not None for value in single):
-        parser.error("--batch cannot be combined with a WAV file, --hanzi or --pinyin")
+        parser.error("--batch cannot be combined with an audio file, --hanzi or --pinyin")
     if not args.batch and any(value is None for value in single):
-        parser.error("give a WAV file with --hanzi and --pinyin, or use --batch")
+        parser.error("give an audio file with --hanzi and --pinyin, or use --batch")
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
@@ -98,7 +100,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.batch:
             return _run_batch(args.batch, args.sandhi, args.json)
-        result = _check_file(args.wav, args.hanzi, args.pinyin, args.sandhi)
+        result = _check_file(args.audio, args.hanzi, args.pinyin, args.sandhi)
     except (OSError, EOFError, ValueError, wave.Error) as error:
         print(f"tonelint: {error}", file=sys.stderr)
         return BAD_INPUT

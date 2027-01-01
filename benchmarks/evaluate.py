@@ -13,14 +13,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import re
-import subprocess
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-import numpy as np
-
-from tonelint import read_wav
+from tonelint import read_audio
 from tonelint.judge import check_pitch
 from tonelint.pitch import track
 
@@ -28,18 +25,8 @@ TONES = (1, 2, 3, 4)
 AUDIO = {".wav", ".mp3", ".flac", ".ogg", ".opus", ".m4a"}
 
 
-def load(path: Path) -> tuple[np.ndarray, int]:
-    if path.suffix.lower() == ".wav":
-        return read_wav(path)
-    command = ["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "16000"]
-    raw = subprocess.run(
-        [*command, "-f", "s16le", "-"], stdout=subprocess.PIPE, check=True
-    ).stdout
-    return np.frombuffer(raw, dtype="<i2") / 32768.0, 16000
-
-
 def verdicts(path: Path) -> list[bool | None]:
-    f0, rms = track(*load(path))
+    f0, rms = track(*read_audio(path))
     return [check_pitch(f0, rms, [tone]).ok for tone in TONES]
 
 

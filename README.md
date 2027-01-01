@@ -65,11 +65,11 @@ otherwise 2 if any file could not be judged.
 From Python:
 
 ```python
-from tonelint import check, read_wav, spoken_tones
+from tonelint import check, read_audio, spoken_tones
 
 spoken_tones("我很好", "wǒ hěn hǎo")  # [2, 2, 3]
 
-samples, rate = read_wav("clip.wav")
+samples, rate = read_audio("clip.mp3")
 result = check(samples, rate, [1, 2, 3, 4])
 result.ok         # True, False, or None when it could not judge
 result.syllables  # verdict and contour for each syllable
@@ -103,7 +103,8 @@ for the data, the method, the caveats and a script to test your own recordings.
 - It judges citation-form syllables separated by pauses, not continuous speech.
 - Neutral tones are not judged. A low tone 3 with no final rise, normal in
   connected speech, will fail.
-- Input must be 16-bit PCM WAV.
+- 16-bit PCM WAV is read directly. MP3, M4A, OGG and other formats need
+  [ffmpeg](https://ffmpeg.org/) on your PATH.
 
 ## Contribute
 

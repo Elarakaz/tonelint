@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- MP3, M4A, OGG, FLAC and other formats are read when ffmpeg is installed.
+  `read_audio` does the same from Python.
+
 ## 0.2.0 - 2027-01-02
 
 - New pitch tracker: follows high voices up to 650 Hz and fast falls, and makes

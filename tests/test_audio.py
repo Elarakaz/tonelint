@@ -1,10 +1,12 @@
 import json
+import shutil
+import subprocess
 import wave
 
 import numpy as np
 import pytest
 
-from tonelint import check
+from tonelint import check, read_audio
 from tonelint.cli import main
 from tonelint.pitch import track
 
@@ -141,3 +143,26 @@ def test_fast_fall_of_a_high_voice_is_followed():
     result = check(clip, RATE, [4])
     assert result.ok is True
     assert result.syllables[0].shape.fall > 12
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+@pytest.mark.parametrize("name", ["clip.flac", "clip.ogg", "-odd name.flac", "24bit.wav"])
+def test_other_formats_are_read_with_ffmpeg(tmp_path, monkeypatch, name):
+    source = tmp_path / "source.wav"
+    write_wav(source, 0.9 * recording([4]))
+    codec = ["-c:a", "pcm_s24le"] if name.endswith(".wav") else []
+    command = ["ffmpeg", "-v", "error", "-i", str(source), *codec, str(tmp_path / name)]
+    subprocess.run(command, check=True)
+    monkeypatch.chdir(tmp_path)
+    samples, rate = read_audio(name)
+    assert check(samples, rate, [4]).ok is True
+
+
+def test_helpful_error_without_ffmpeg(tmp_path, monkeypatch):
+    clip = tmp_path / "clip.mp3"
+    clip.write_bytes(b"not audio")
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    with pytest.raises(ValueError, match="install ffmpeg"):
+        read_audio(clip)
+    with pytest.raises(FileNotFoundError):
+        read_audio(tmp_path / "missing.mp3")

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import shutil
+import subprocess
 import wave
 from pathlib import Path
 
@@ -18,6 +20,30 @@ def read_wav(path: str | Path) -> tuple[np.ndarray, int]:
         data = np.frombuffer(handle.readframes(handle.getnframes()), dtype="<i2")
         data = data.reshape(-1, handle.getnchannels()).mean(axis=1)
         return data / 32768.0, handle.getframerate()
+
+
+def read_audio(path: str | Path) -> tuple[np.ndarray, int]:
+    """Read any recording as mono floats. All but 16-bit PCM WAV needs ffmpeg."""
+    path = Path(path).resolve()
+    if path.suffix.lower() == ".wav":
+        try:
+            return read_wav(path)
+        except (EOFError, ValueError, wave.Error):
+            if not shutil.which("ffmpeg"):
+                raise
+    if not path.is_file():
+        raise FileNotFoundError(f"{path}: no such file")
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        raise ValueError(f"{path}: install ffmpeg to read formats other than 16-bit PCM WAV")
+    rate = 16000
+    command = [ffmpeg, "-nostdin", "-v", "error", "-protocol_whitelist", "file", "-i", str(path)]
+    command += ["-vn", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-c:a", "pcm_s16le", "pipe:1"]
+    done = subprocess.run(command, capture_output=True)
+    if done.returncode:
+        detail = done.stderr.decode("utf-8", "replace").strip().splitlines()
+        raise ValueError(f"{path}: ffmpeg could not read it ({detail[-1] if detail else 'unknown'})")
+    return np.frombuffer(done.stdout, dtype="<i2") / 32768.0, rate
 
 
 def _decimate(samples: np.ndarray, rate: int) -> tuple[np.ndarray, float]:

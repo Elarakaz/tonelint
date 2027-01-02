@@ -11,6 +11,8 @@ from .pitch import split_on_pauses, track
 MIN_VOICED_FRAMES = 6
 MIN_RUN = 4  # shorter voiced stretches are treated as noise
 MAX_STEP = 4.0  # semitones between neighbouring frames
+MAX_BREAK = 6.0  # the same while the voice is loud: registers can switch abruptly
+LOUD = 0.25  # of the loudest frame
 QUIET = 0.06  # of the loudest frame; quieter frames are ignored
 
 
@@ -60,7 +62,10 @@ def _main_contour(f0: np.ndarray, rms: np.ndarray) -> tuple[np.ndarray, np.ndarr
 
     def connected(before: int, after: int) -> bool:
         pause = frames[after] - frames[before] - 1
-        return abs(pitch[after] - pitch[before]) <= min(MAX_STEP + 0.8 * pause, 18)
+        limit = min(MAX_STEP + 0.8 * pause, 18)
+        if pause == 0 and rms[frames[[before, after]]].min() >= LOUD * rms.max():
+            limit = MAX_BREAK
+        return abs(pitch[after] - pitch[before]) <= limit
 
     breaks = [
         i

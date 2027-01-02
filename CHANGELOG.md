@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- An abrupt register break inside a loud syllable is no longer mistaken for a
+  tracking error, which used to hide the end of some tone 2 and tone 4 clips.
+
 ## 0.3.0 - 2027-01-02
 
 - MP3, M4A, OGG, FLAC and other formats are read when ffmpeg is installed.

@@ -40,6 +40,14 @@ The unused speaker in detail:
   47.4% / 12.2% and 54.5% / 8.6% on the three test halves. It also refused to
   judge a quarter of the CNS11643 female clips.
 
+## Since 0.2.0
+
+0.3.0 has the same rules. The unreleased register-break fix was found by comparing
+rejected Chen Wang clips, from both halves, with [Praat](https://www.praat.org/),
+so her test half is no longer independent of it. Its limits were chosen on the
+development halves. In the order of the first table it scores 97.7% / 4.0%,
+92.4% / 3.0%, 91.2% / 10.0% and 93.8% / 4.8%.
+
 ## Reproduce
 
 Needs ffmpeg. The recordings are not included in this repository.

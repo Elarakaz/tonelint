@@ -166,3 +166,15 @@ def test_helpful_error_without_ffmpeg(tmp_path, monkeypatch):
         read_audio(clip)
     with pytest.raises(FileNotFoundError):
         read_audio(tmp_path / "missing.mp3")
+
+
+def test_abrupt_register_break_is_part_of_the_syllable():
+    # level, then 5 semitones up from one frame to the next, as in some tone 2 clips
+    time = np.arange(int(0.3 * RATE)) / RATE
+    curve = np.where(time < 0.2, 0.0, 5.0 + 20 * (time - 0.2))
+    phase = 2 * np.pi * np.cumsum(220 * 2 ** (curve / 12)) / RATE
+    voice = 0.3 * sum(np.sin(k * phase) / k for k in range(1, 6))
+    silence = np.zeros(RATE // 4)
+    clip = np.concatenate([silence, voice, silence])
+    assert check(clip, RATE, [2]).ok is True
+    assert check(clip, RATE, [1]).ok is False

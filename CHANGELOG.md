@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 - 2027-01-02
 
 - MP3, M4A, OGG, FLAC and other formats are read when ffmpeg is installed.
   `read_audio` does the same from Python.
